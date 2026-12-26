@@ -138,7 +138,7 @@ export async function ensureFreshDb(force = false): Promise<void> {
     return;
   }
 
-  const maxAgeMs = force ? 0 : 1_500;
+  const maxAgeMs = force ? 0 : 15_000;
   if (Date.now() - lastHydratedAt < maxAgeMs) return;
 
   if (!refreshPromise) {

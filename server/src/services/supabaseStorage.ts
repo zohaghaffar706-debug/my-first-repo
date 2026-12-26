@@ -33,6 +33,7 @@ export async function uploadBufferToSupabaseStorage(params: {
   objectPath: string;
   buffer: Buffer;
   contentType: string;
+  cacheControl?: string;
 }): Promise<string | null> {
   const supabase = getAdminClient();
   if (!supabase) return null;
@@ -42,6 +43,7 @@ export async function uploadBufferToSupabaseStorage(params: {
     .from(bucket)
     .upload(params.objectPath, params.buffer, {
       contentType: params.contentType,
+      cacheControl: params.cacheControl ?? '31536000',
       upsert: true,
     });
 

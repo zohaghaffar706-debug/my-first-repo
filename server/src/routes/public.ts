@@ -1,6 +1,13 @@
 import crypto from 'crypto';
 import fs from 'fs';
-import { Router } from 'express';
+import { Router, type Response } from 'express';
+
+function setPublicCache(res: Response, sMaxAge = 60, swr = 300) {
+  res.setHeader(
+    'Cache-Control',
+    `public, max-age=30, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`
+  );
+}
 import { getDb, updateDb } from '../config/database';
 import {
   contactMessageSchema,
@@ -79,6 +86,7 @@ router.post('/upload-attachment', publicFormRateLimiter, uploadAttachment.single
 // Site Settings (public subset)
 router.get('/settings', (_req, res) => {
   const db = getDb();
+  setPublicCache(res, 60, 300);
   res.json(db.settings);
 });
 
@@ -89,6 +97,7 @@ router.get('/slides', (_req, res) => {
   const slides = db.heroSlides
     .filter((slide) => isSlideScheduleActive(slide, now))
     .sort((a, b) => a.displayOrder - b.displayOrder);
+  setPublicCache(res, 60, 300);
   res.json({ items: slides, sliderSettings: db.settings.sliderSettings });
 });
 
@@ -109,6 +118,7 @@ router.get('/categories', (_req, res) => {
         productCount: count,
       };
     });
+  setPublicCache(res, 60, 300);
   res.json({ items: activeCategories });
 });
 
@@ -125,6 +135,7 @@ router.get('/categories/:slug', (req, res) => {
   const productCount = db.products.filter(
     (p) => p.status === 'published' && (p.categoryId === category.id || p.subcategoryId === category.id)
   ).length;
+  setPublicCache(res, 60, 300);
   res.json({ ...category, productCount, subcategories });
 });
 
@@ -140,6 +151,7 @@ router.get('/products/featured', (_req, res) => {
     categoryName: catMap.get(p.categoryId)?.name || '',
     categorySlug: catMap.get(p.categoryId)?.slug || '',
   }));
+  setPublicCache(res, 60, 300);
   res.json({ items, isFallback: featured.length === 0 });
 });
 
@@ -150,6 +162,7 @@ router.get('/products/facets', (_req, res) => {
   const collect = (fn: (p: (typeof published)[number]) => string[]) =>
     Array.from(new Set(published.flatMap(fn).map((v) => v.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
 
+  setPublicCache(res, 60, 300);
   res.json({
     materials: collect((p) => p.materials),
     sizes: collect((p) => p.sizes),
@@ -234,6 +247,7 @@ router.get('/products', (req, res) => {
     categorySlug: catMap.get(p.categoryId)?.slug || '',
   }));
 
+  setPublicCache(res, 60, 300);
   res.json({ items: paged, total, page: safePage, limit, totalPages });
 });
 
@@ -255,6 +269,7 @@ router.get('/products/:slug', (req, res) => {
       categorySlug: catMap.get(p.categoryId)?.slug || '',
     }));
 
+  setPublicCache(res, 60, 300);
   res.json({
     product: {
       ...product,
@@ -273,6 +288,7 @@ router.get('/exhibitions', (_req, res) => {
     .filter((e) => e.active)
     .map((e) => ({ ...e, status: classifyExhibition(e, now) }))
     .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
+  setPublicCache(res, 60, 300);
   res.json({ items });
 });
 
@@ -282,6 +298,7 @@ router.get('/certificates', (_req, res) => {
   const items = db.certificates
     .filter((c) => c.active)
     .sort((a, b) => a.displayOrder - b.displayOrder);
+  setPublicCache(res, 60, 300);
   res.json({ items });
 });
 
@@ -291,6 +308,7 @@ router.get('/catalogs', (_req, res) => {
   const items = db.catalogs
     .filter((c) => c.active)
     .sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || b.year - a.year);
+  setPublicCache(res, 60, 300);
   res.json({ items });
 });
 

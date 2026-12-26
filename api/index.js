@@ -677,7 +677,7 @@ async function ensureFreshDb(force = false) {
     }
     return;
   }
-  const maxAgeMs = force ? 0 : 1500;
+  const maxAgeMs = force ? 0 : 15e3;
   if (Date.now() - lastHydratedAt < maxAgeMs) return;
   if (!refreshPromise) {
     refreshPromise = (async () => {
@@ -2437,6 +2437,7 @@ async function uploadBufferToSupabaseStorage(params) {
   const bucket = getSupabaseStorageBucket();
   const { error } = await supabase.storage.from(bucket).upload(params.objectPath, params.buffer, {
     contentType: params.contentType,
+    cacheControl: params.cacheControl ?? "31536000",
     upsert: true
   });
   if (error) {
@@ -2517,6 +2518,12 @@ function escapeCsvCell(value) {
 }
 
 // server/src/routes/public.ts
+function setPublicCache(res, sMaxAge = 60, swr = 300) {
+  res.setHeader(
+    "Cache-Control",
+    `public, max-age=30, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`
+  );
+}
 var router = Router();
 router.post("/upload-attachment", publicFormRateLimiter, uploadAttachment.single("file"), async (req, res) => {
   if (!req.file) {
@@ -2578,12 +2585,14 @@ router.post("/upload-attachment", publicFormRateLimiter, uploadAttachment.single
 });
 router.get("/settings", (_req, res) => {
   const db = getDb();
+  setPublicCache(res, 60, 300);
   res.json(db.settings);
 });
 router.get("/slides", (_req, res) => {
   const db = getDb();
   const now = /* @__PURE__ */ new Date();
   const slides = db.heroSlides.filter((slide) => isSlideScheduleActive(slide, now)).sort((a, b) => a.displayOrder - b.displayOrder);
+  setPublicCache(res, 60, 300);
   res.json({ items: slides, sliderSettings: db.settings.sliderSettings });
 });
 router.get("/categories", (_req, res) => {
@@ -2599,6 +2608,7 @@ router.get("/categories", (_req, res) => {
       productCount: count
     };
   });
+  setPublicCache(res, 60, 300);
   res.json({ items: activeCategories });
 });
 router.get("/categories/:slug", (req, res) => {
@@ -2612,6 +2622,7 @@ router.get("/categories/:slug", (req, res) => {
   const productCount = db.products.filter(
     (p) => p.status === "published" && (p.categoryId === category.id || p.subcategoryId === category.id)
   ).length;
+  setPublicCache(res, 60, 300);
   res.json({ ...category, productCount, subcategories });
 });
 router.get("/products/featured", (_req, res) => {
@@ -2625,12 +2636,14 @@ router.get("/products/featured", (_req, res) => {
     categoryName: catMap.get(p.categoryId)?.name || "",
     categorySlug: catMap.get(p.categoryId)?.slug || ""
   }));
+  setPublicCache(res, 60, 300);
   res.json({ items, isFallback: featured.length === 0 });
 });
 router.get("/products/facets", (_req, res) => {
   const db = getDb();
   const published = db.products.filter((p) => p.status === "published");
   const collect = (fn) => Array.from(new Set(published.flatMap(fn).map((v) => v.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  setPublicCache(res, 60, 300);
   res.json({
     materials: collect((p) => p.materials),
     sizes: collect((p) => p.sizes),
@@ -2699,6 +2712,7 @@ router.get("/products", (req, res) => {
     categoryName: catMap.get(p.categoryId)?.name || "",
     categorySlug: catMap.get(p.categoryId)?.slug || ""
   }));
+  setPublicCache(res, 60, 300);
   res.json({ items: paged, total, page: safePage, limit, totalPages });
 });
 router.get("/products/:slug", (req, res) => {
@@ -2715,6 +2729,7 @@ router.get("/products/:slug", (req, res) => {
     categoryName: catMap.get(p.categoryId)?.name || "",
     categorySlug: catMap.get(p.categoryId)?.slug || ""
   }));
+  setPublicCache(res, 60, 300);
   res.json({
     product: {
       ...product,
@@ -2728,16 +2743,19 @@ router.get("/exhibitions", (_req, res) => {
   const db = getDb();
   const now = /* @__PURE__ */ new Date();
   const items = db.exhibitions.filter((e) => e.active).map((e) => ({ ...e, status: classifyExhibition(e, now) })).sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
+  setPublicCache(res, 60, 300);
   res.json({ items });
 });
 router.get("/certificates", (_req, res) => {
   const db = getDb();
   const items = db.certificates.filter((c) => c.active).sort((a, b) => a.displayOrder - b.displayOrder);
+  setPublicCache(res, 60, 300);
   res.json({ items });
 });
 router.get("/catalogs", (_req, res) => {
   const db = getDb();
   const items = db.catalogs.filter((c) => c.active).sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || b.year - a.year);
+  setPublicCache(res, 60, 300);
   res.json({ items });
 });
 router.post("/custom-inquiries", publicFormRateLimiter, async (req, res) => {
@@ -4105,8 +4123,8 @@ Sitemap: ${baseUrl}/sitemap.xml
   app.use("/api", async (req, res, next) => {
     if (isServerlessRuntime2 && req.path !== "/health") {
       const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
-      const isSettingsOrAdmin = req.path === "/settings" || req.path.startsWith("/admin");
-      await ensureFreshDb(isMutation || isSettingsOrAdmin);
+      const isAdmin = req.path.startsWith("/admin");
+      await ensureFreshDb(isMutation || isAdmin);
     }
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
       next();

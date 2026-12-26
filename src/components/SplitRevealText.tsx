@@ -35,7 +35,7 @@ export function SplitRevealText({
           {mode === 'words' ? (
             <span
               data-hero-split-token=""
-              className={`inline-block will-change-transform ${charClassName}`}
+              className={`inline-block ${charClassName}`}
             >
               {wordObj.word}
             </span>
@@ -44,7 +44,7 @@ export function SplitRevealText({
               <span
                 key={`${wIdx}-${cIdx}-${char}`}
                 data-hero-split-token=""
-                className={`inline-block will-change-transform ${charClassName}`}
+                className={`inline-block ${charClassName}`}
               >
                 {char}
               </span>

@@ -46,7 +46,7 @@ export function HeroSlider({
   const [textIndex, setTextIndex] = useState(0);
   const [introDone, setIntroDone] = useState(() =>
     typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches || window.innerWidth < 768
       : false,
   );
   const [isPaused, setIsPaused] = useState(false);
@@ -506,7 +506,7 @@ export function HeroSlider({
         const onReady = () => startIntro();
         firstImg.addEventListener('load', onReady, { once: true });
         firstImg.addEventListener('error', onReady, { once: true });
-        startFallbackTimer = window.setTimeout(startIntro, 800);
+        startFallbackTimer = window.setTimeout(startIntro, 450);
       }
     }, stage);
 
@@ -772,9 +772,9 @@ export function HeroSlider({
                 }}
                 src={imgUrl}
                 alt={slide.title}
-                loading="eager"
+                loading={idx === 0 || idx === activeIndex || idx === (activeIndex + 1) % totalSlides ? 'eager' : 'lazy'}
                 decoding={idx === 0 ? 'sync' : 'async'}
-                fetchPriority={idx === 0 ? 'high' : 'auto'}
+                fetchPriority={idx === 0 ? 'high' : 'low'}
                 className="w-full h-full object-cover will-change-transform"
               />
               {/* Measured contrast scrim */}
@@ -897,7 +897,7 @@ export function HeroSlider({
                       <SafeImage
                         src={thumbUrl}
                         alt=""
-                        loading="eager"
+                        loading="lazy"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
                       <span
@@ -1020,8 +1020,9 @@ export function HeroSlider({
                       <img
                         src={cell.image}
                         alt=""
-                        loading="eager"
+                        loading={cell.isCenter ? 'eager' : 'lazy'}
                         decoding="async"
+                        fetchPriority={cell.isCenter ? 'high' : 'low'}
                         className="w-full h-full object-cover"
                       />
                       {!cell.isCenter && (

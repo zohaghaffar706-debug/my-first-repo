@@ -139,8 +139,8 @@ export async function createApp(): Promise<express.Express> {
   app.use('/api', async (req, res, next) => {
     if (isServerlessRuntime && req.path !== '/health') {
       const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
-      const isSettingsOrAdmin = req.path === '/settings' || req.path.startsWith('/admin');
-      await ensureFreshDb(isMutation || isSettingsOrAdmin);
+      const isAdmin = req.path.startsWith('/admin');
+      await ensureFreshDb(isMutation || isAdmin);
     }
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
       next();
